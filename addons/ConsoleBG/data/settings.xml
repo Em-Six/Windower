@@ -66,4 +66,14 @@
             <y>50</y>
         </pos>
     </sensarity>
+    <ysara>
+        <extents>
+            <x>1300</x>
+            <y>310</y>
+        </extents>
+        <pos>
+            <x>15</x>
+            <y>50</y>
+        </pos>
+    </ysara>
 </settings>

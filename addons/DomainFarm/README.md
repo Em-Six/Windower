@@ -1,18 +1,18 @@
 # DomainFarm — Retail FFXI / Windower 4
 
-**Version:** 0.4.0-test. Six-character Escha Beads HUD and 90-second Silmaril startup delay; **not validated in-game**. Use at your own risk; automation may contravene the game's terms of service.
+**Version:** 0.4.2. One Escha Beads refresh after each Domain Invasion, with no automatic periodic or zoning requests; **not validated in-game**. Use at your own risk; automation may contravene the game's terms of service.
 
 DomainFarm is a *per-client* state machine for Zi'Tah → Ru'Aun → Reisenjima Domain Invasion. It uses Superwarp for HP teleports and NPC interaction, GearSwap for rings, `windower.ffxi.run(angle)` for movement, Silmaril for combat, and Windower IPC to pause other loaded instances if one fails. Silmaril starts **90 seconds after confirmed DI entry** and is explicitly stopped with `//sm stop` as soon as the addon detects DI completion (including timeout fallback).
 
-## Changes in v0.4
+## Changes in v0.4.2
 
 - **90-second Silmaril delay:** Each instance waits 90 seconds after confirmed Domain Invasion entry before sending `sm start`, instead of 60. The countdown is per client; it is not a synchronized six-character barrier. `//df status` shows the time remaining.
 - **Top-centre Escha Beads HUD:** Each client requests its real bead balance from the server using the game's Currencies 2 request (`0x115`), decodes the corresponding server packet (`0x118`, `Escha Beads`), and shares the number over Windower IPC. The HUD displays the six automatically discovered character names and totals on **every** running instance.
-- **Regular updates:** Balances refresh approximately every 45 seconds when logged in, including when farming is stopped or paused. The HUD displays `--` for unknown, disconnected or stale values rather than inventing a total; it shows how many clients have a current reading. Names appear as clients load the addon and announce themselves.
-- **HUD controls:** `//df beads hide`, `//df beads show`, or `//df beads refresh` (force a currency request). These affect the local client's HUD; to hide it everywhere, issue `hide` on each client. The addon starts with the HUD shown.
-- **Existing behaviour retained:** Navigation, routes, Dem zone ID **108**, Silmaril stopping when DI ends, retry handling and group controls are unchanged.
+- **Once per completed Domain Invasion:** Each character waits six seconds after detecting completion and stopping Silmaril, requests its own currency total **once**, then waits four seconds for the server response before proceeding to the next zone. No 45-second polling and no refresh triggered by zoning. This applies to a manual `//df done` and the unverified battle-timeout fallback as well.
+- **HUD keeps last-known totals:** After receiving a balance, the HUD continues displaying it until updated at the next completed invasion. If a client stops reporting over IPC for 90 seconds its total is shown as `--` until it reconnects. Initially, a character will show `--` until its first refresh or an incoming currency packet. `//df beads refresh` remains available as an optional **manual** request; avoid issuing it while zoning.
+- **Existing behaviour retained:** Navigation, routes, Dem zone ID **108**, 90-second Silmaril start delay, Silmaril stopping when DI ends, retry handling and group controls are unchanged.
 
-**Upgrading:** Replace `DomainFarm.lua` and `README.md` in your existing `addons/DomainFarm` folder and type `//lua reload DomainFarm` on all six instances. **Keep your `routes.tsv` file.** The zip intentionally does not contain routes, so it cannot overwrite saved coordinates. The display does not require any recorded routes and runs even when DomainFarm isn't farming.
+**Upgrading:** Replace `DomainFarm.lua` and `README.md` in your existing `addons/DomainFarm` folder and type `//lua reload DomainFarm` on all six instances. **Keep your `routes.tsv` file.** The zip intentionally does not contain routes, so it cannot overwrite saved coordinates. The display does not require any recorded routes and runs even when DomainFarm isn't farming, but automatic currency refreshes occur only after Domain Invasion completes.
 
 ## Dependencies
 
@@ -74,13 +74,13 @@ The six running clients discover one another by Windower IPC; **you do not need 
 A sample layout (values are illustrative only):
 
 ```text
-           ESCHA BEADS (6/6 reporting)
+           ESCHA BEADS (6/6 known)
 Arayala       12,500       Merako        31,750
 Kateye        18,000       Sensarity     22,450
 Luicia        30,100       Ysara         49,900
 ```
 
-Balances are queried from the server rather than extrapolated from battle chat. Requests are automatically sent around once every 45 seconds, so a bead gain may take up to that long to appear. The HUD is recreated at each reload. A value disappears to `--` if the reading is more than three minutes old or its character has not been heard from for 90 seconds. A running instance must receive a response to the `0x115` request; if the number remains `--`, use `//df beads refresh` and confirm that Windower's packets library is up to date. Other addons using Windower IPC normally coexist, since DomainFarm uses a distinct `DOMAINFARM|BEADS|` message prefix.
+Balances are queried from the server rather than extrapolated from battle chat. Each client requests its balance exactly once, six seconds after its Domain Invasion completion is detected, then gives the game four seconds to respond before travelling. The HUD keeps the last-known value between invasions; it does not poll every 45 seconds or request currency on zone changes. A value shows `--` if the client has not been heard from for 90 seconds. If a character has no known balance, wait for its next completed invasion or use `//df beads refresh` manually when safely stationary (not zoning). Other addons using Windower IPC normally coexist, since DomainFarm uses a distinct `DOMAINFARM|BEADS|` message prefix.
 
 **Important:** Extra Windower clients running DomainFarm beyond your intended six may appear in the automatically sorted first six. Keep the addon loaded on only the intended six if you require exactly their figures.
 
@@ -97,7 +97,7 @@ Balances are queried from the server rather than extrapolated from battle chat. 
 
 ## Transition sequence
 
-`Zi'Tah / Affi → Domain → 90s delay → Silmaril → sm stop → reward delay → Warp Ring → Superwarp HP Misareaux → walk portal → sw ew enter → Ru'Aun / Dremi → Domain → 90s delay → Silmaril → sm stop → reward delay → Dim. Ring (Dem) → walk Crag portal → sw ew enter → Reisenjima / Shiftrix → Domain → 90s delay → Silmaril → sm stop → reward delay → Warp Ring → Superwarp HP Qufim → ...`
+`Zi'Tah / Affi → Domain → 90s delay → Silmaril → sm stop → reward delay → single bead refresh → response wait → Warp Ring → Superwarp HP Misareaux → walk portal → sw ew enter → Ru'Aun / Dremi → Domain → 90s delay → Silmaril → sm stop → reward delay → single bead refresh → response wait → Dim. Ring (Dem) → walk Crag portal → sw ew enter → Reisenjima / Shiftrix → Domain → 90s delay → Silmaril → sm stop → reward delay → single bead refresh → response wait → Warp Ring → Superwarp HP Qufim → ...`
 
 ### Source references used for implementation
 

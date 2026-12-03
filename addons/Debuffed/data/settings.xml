@@ -57,4 +57,9 @@
         <timers>true</timers>
         <whitelist />
     </global>
+    <sensarity>
+        <pos>
+            <x>20</x>
+        </pos>
+    </sensarity>
 </settings>

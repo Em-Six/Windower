@@ -62,7 +62,7 @@ lua load sheolhelper
 //lua load react
 lua load trade
 //lua load enemybar2
-//lua load revisible //I think this is causing some sort of crashing
+lua load revisible 
 //lua load whereisdi
 lua load anchor
 //lua load turbofollow
@@ -70,6 +70,8 @@ lua load anchor
 lua load silmaril
 lua load ondemand
 lua load bars
+lua load gateway
+lua load passwithouttrace
 
 
 //Other binds!
@@ -146,10 +148,10 @@ alias darkrune gs c set RuneElement Tenebrae;
 
 //Usable item gearswap command aliases.
 alias nexus gs c useitem back Nexus Cape
-alias warp gs c useitem ring2 Warp Ring
-alias holla gs c useitem ring2 Dim. Ring (Holla)
-alias dem gs c useitem ring2 Dim. Ring (Dem)
-alias mea gs c useitem ring2 Dim. Ring (Mea)
+alias warp gs c warp
+alias holla gs c holla
+alias dem gs c dem
+alias mea gs c mea
 alias tav gs c useitem ring2 Tavnazian Ring
 alias capacity gs c set Capacity true
 alias livingbullets gs c useitem waist Liv. Bul. Pouch
@@ -203,6 +205,7 @@ alias odin send @all htmb stygian pact phantom gem;wait 5;findall stygian pact p
 alias feared send @all htmb feared one phantom gem;wait 5;findall feared one phantom gem
 alias alex send @all htmb Divine phantom gem;wait 5;findall Divine phantom gem
 alias avatar send @all htmb Avatar phantom gem;wait 5;findall Avatar phantom gem
+alias cloud send @all htmb orb of radiance phantom gem;wait 5;findall orb of radiance phantom gem;send @all gs c dem
 alias finale sat youcommand Arayala /ma \"Magic Finale\" <t>
 alias horde sat youcommand Arayala /ma \"Horde Lullaby II\" <t>
 alias foe send sat youcommand Arayala /ma \"Foe Lullaby II\" <t>

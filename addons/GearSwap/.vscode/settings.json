@@ -1,9 +1,0 @@
-{
-    "Lua.diagnostics.disable": [
-        "lowercase-global"
-    ],
-    "Lua.diagnostics.globals": [
-        "windower",
-        "include"
-    ]
-}

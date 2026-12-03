@@ -809,7 +809,7 @@
                 <italic>false</italic>
                 <max_monsters_listed>6</max_monsters_listed>
                 <min_monsters_to_show>0</min_monsters_to_show>
-                <open_mobs>Foire,Hachiya,Atrophy,Azi Dahaka&apos;s Dragon,Academic&apos;s,Bihu,Runeist,Fallen&apos;s,Futhark,Caballarius,Hesychast&apos;s,Naga Raja&apos;s Lamia,Geomancy,Arcadian,Pitre,Maxixi,Piety,Brioso,Theophany,Archmage&apos;s,Anchorite&apos;s,Mireu,Sakonji,Laksamana&apos;s,Agoge,Horos,Luhlaza,Convoker&apos;s,Quetzalcoatl,Vitiation,Pummeler&apos;s,Plunderer&apos;s,Lanun,Naga Raja,Orion,Azi Dahaka,Mochizuki,Bagua,Pedagogy,Wakido,Spaekona&apos;s,Assimilator&apos;s,Quetzalcoatl&apos;s Sibilus,Pillager&apos;s,Pteroslaver,Ankusa,Reverence,Glyphic,Totemic,Vishap,Ignominy</open_mobs>
+                <open_mobs>Foire,Hachiya,Atrophy,Azi Dahaka&apos;s Dragon,Academic&apos;s,Bihu,Runeist,Fallen&apos;s,Futhark,Caballarius,Quetzalcoatl,Naga Raja&apos;s Lamia,Geomancy,Arcadian,Pitre,Maxixi,Piety,Vitiation,Theophany,Archmage&apos;s,Anchorite&apos;s,Mireu,Sakonji,Laksamana&apos;s,Agoge,Horos,Luhlaza,Convoker&apos;s,Vishap,Brioso,Pummeler&apos;s,Plunderer&apos;s,Totemic,Naga Raja,Orion,Azi Dahaka,Mochizuki,Bagua,Wakido,Pedagogy,Spaekona&apos;s,Ankusa,Pteroslaver,Pillager&apos;s,Quetzalcoatl&apos;s Sibilus,Assimilator&apos;s,Reverence,Glyphic,Lanun,Hesychast&apos;s,Ignominy</open_mobs>
                 <pos>
                     <x>281</x>
                     <y>576</y>

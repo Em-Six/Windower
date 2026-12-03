@@ -1,6 +1,6 @@
 _addon.name = 'DomainFarm'
 _addon.author = 'OpenAI'
-_addon.version = '0.4.0-test'
+_addon.version = '0.4.2'
 _addon.commands = {'domainfarm', 'df'}
 
 -- Retail Windower 4. Requires Superwarp, GearSwap, and Silmaril.
@@ -26,25 +26,24 @@ local CFG = {
     domain_retry_seconds=22, domain_wait_limit=1500, -- 25 min waiting for NPC to open
     fight_timeout=75*60, -- long fallback to allow for Mireu
     fight_min_seconds=25, boss_absent_seconds=12,
-    reward_delay=6, arena_jump=35, silmaril_start_delay=90,
+    reward_delay=6, bead_reply_wait=4, arena_jump=35, silmaril_start_delay=90,
     pass_line_width=3.0, -- how far off a recorded segment counts as passing its waypoint
 }
 
--- Currency2 packet 0x118 contains the real Escha Beads total. Query it with
--- outgoing 0x115; report each character's value to the other Windower clients.
+-- Currency2 packet 0x118 contains the real Escha Beads total. Query it
+-- with outgoing 0x115 ONCE per completed invasion (never on a timer or zoning).
+-- Broadcast each character's last known balance to other Windower clients.
 local packets = require('packets')
 local texts = require('texts')
 local BEADS = {
-    request_interval=45, -- seconds between requests for currency2 data
     hello_interval=15,   -- IPC announcements; permits late-loading instances
-    stale_after=180,     -- unknown rather than stale value if no refresh
     disconnect_after=90,
     hud_y=16,
     show=true,
 }
 local bead_peers = {} -- name -> {value, updated_at, last_seen}
 local bead_hud
-local last_beads_hello, next_beads_request, last_beads_hud_update = 0, 0, 0
+local last_beads_hello, last_beads_hud_update = 0, 0
 local last_beads_hud_text, last_beads_hud_width = nil, nil
 
 local path = windower.addon_path .. 'routes.tsv'
@@ -58,9 +57,11 @@ local pending = nil
 local started_fight, silmaril_sent = nil, false
 local observed_boss, boss_last_seen = false, nil
 local completion_at, completion_reason = nil, nil
+local completion_beads_requested_at = nil
 local domain_wait_start = nil
 local last_tick, ready_after = 0, 0
 local last_zone = nil
+local last_zone_change_time = 0
 local rings_done = false
 local last_completed = nil
 local last_failure = ''
@@ -116,7 +117,9 @@ local function say_beads()
     local name=char_name()
     if not valid_name(name) then return end
     local own=bead_peers[name]
-    local value=(own and own.value and own.updated_at and now()-own.updated_at<=BEADS.stale_after)
+    -- No periodic polling: continue sharing the last received value until
+    -- the next invasion finishes, or a manual //df beads refresh is requested.
+    local value=(own and own.value~=nil and own.updated_at)
         and tostring(own.value) or '-'
     local age=(own and own.updated_at) and math.max(0,now()-own.updated_at) or 999999
     broadcast('BEADS|'..name..'|'..value..'|'..age)
@@ -159,8 +162,7 @@ local function update_bead_hud(force)
         else
             label=name
             local peer=bead_peers[name]
-            if peer and peer.value and peer.updated_at
-                and t-peer.updated_at<=BEADS.stale_after
+            if peer and peer.value~=nil and peer.updated_at
                 and t-peer.last_seen<=BEADS.disconnect_after then
                 value=comma(peer.value)
                 ready_count=ready_count+1
@@ -170,7 +172,7 @@ local function update_bead_hud(force)
         end
         cells[i]=string.format('%-12s %7s',label,value)
     end
-    local lines={'ESCHA BEADS  ('..ready_count..'/6 reporting)'}
+    local lines={'ESCHA BEADS  ('..ready_count..'/6 known)'}
     for i=1,3 do
         lines[#lines+1]=cells[i]..'    '..cells[i+3]
     end
@@ -192,13 +194,14 @@ end
 
 local function request_beads()
     local info=windower.ffxi.get_info()
-    if not info or not info.logged_in or not valid_name(char_name()) then return end
+    if not info or not info.logged_in or not valid_name(char_name()) then return false end
     -- This is the request the client uses to open Currencies 2, but it does
     -- not open any menu. The actual balance comes back in incoming 0x118.
     local ok,err=pcall(function()
         packets.inject(packets.new('outgoing',0x115))
     end)
     if not ok then warn('Bead currency request failed: '..tostring(err)) end
+    return ok
 end
 
 local function beads_tick(t)
@@ -208,10 +211,6 @@ local function beads_tick(t)
         if not bead_peers[name] then
             remember_beads(name,nil,0)
             say_beads() -- announce ourselves promptly to the other clients
-        end
-        if t>=next_beads_request then
-            next_beads_request=t+BEADS.request_interval
-            request_beads()
         end
         if t-last_beads_hello>=BEADS.hello_interval then
             last_beads_hello=t
@@ -386,6 +385,7 @@ local function init_start(preferred)
     rings_done=false
     pending,walk,step=nil,nil,nil
     completion_at,completion_reason=nil,nil
+    completion_beads_requested_at=nil
     domain_wait_start=nil
     started_fight,silmaril_sent=nil,false
     observed_boss,boss_last_seen=false,nil
@@ -549,6 +549,7 @@ local function progress_action()
             observed_boss=false
             boss_last_seen=nil
             completion_at,completion_reason=nil,nil
+            completion_beads_requested_at=nil
             enter_phase('FIGHT')
             log('Inside Domain Invasion. Silmaril starts in '..CFG.silmaril_start_delay..' seconds.')
         else
@@ -589,6 +590,7 @@ local function complete(reason)
     if phase~='FIGHT' or completion_at then return end
     completion_at=now()
     completion_reason=reason
+    completion_beads_requested_at=nil
     -- Stop Silmaril immediately on completion, before travelling to the next
     -- zone. This is sent once per fight (guarded by completion_at above).
     send('sm stop')
@@ -601,6 +603,7 @@ local function advance()
     target=order[idx%#order+1]
     rings_done=false
     completion_at,completion_reason=nil,nil
+    completion_beads_requested_at=nil
     started_fight,silmaril_sent=nil,false
     observed_boss,boss_last_seen=false,nil
     domain_wait_start=nil
@@ -610,7 +613,23 @@ local function advance()
 end
 local function fight_tick()
     if completion_at then
-        if now()-completion_at>=CFG.reward_delay then advance() end
+        -- Wait for rewards to settle, then send ONE currency request before
+        -- issuing any travel command. Wait a little longer for response 0x118.
+        if now()-completion_at<CFG.reward_delay then return end
+        if not completion_beads_requested_at then
+            completion_beads_requested_at=now() -- mark before sending, never retry
+            if zone()==Z[target].id and now()-last_zone_change_time>=10 then
+                if request_beads() then
+                    log('Requested Escha Beads once after Domain Invasion completion.')
+                end
+            else
+                warn('Skipped bead refresh: zone changed recently or no longer in the Domain Invasion zone.')
+            end
+            return
+        end
+        if now()-completion_beads_requested_at>=CFG.bead_reply_wait then
+            advance()
+        end
         return
     end
     if not started_fight then started_fight=now() end
@@ -651,6 +670,7 @@ local function tick()
     local z=zone()
     if last_zone~=z then
         last_zone=z
+        last_zone_change_time=t
         stop_moving()
         ready_after=t+CFG.arrival_delay
     end
@@ -689,10 +709,10 @@ windower.register_event('unload',function()
     if bead_hud then bead_hud:destroy(); bead_hud=nil end
 end)
 windower.register_event('zone change',function()
+    last_zone_change_time=now()
     stop_moving()
     ready_after=now()+CFG.arrival_delay
-    -- Refresh on zoning, without hammering the server during the zone load.
-    next_beads_request=now()+10
+    -- Never inject currency requests while zoning.
 end)
 windower.register_event('incoming text',function(original,modified)
     if not running or paused or phase~='FIGHT' or not started_fight then return end
@@ -772,6 +792,7 @@ windower.register_event('addon command',function(cmd,...)
             rings_done=false
             pending=nil; walk=nil
             completion_at=nil
+            completion_beads_requested_at=nil
             enter_phase('PLAN')
             log('Target overridden: '..a)
         else warn('Usage: //df set zitah|ruaun|reisenjima') end
@@ -786,7 +807,6 @@ windower.register_event('addon command',function(cmd,...)
             say_beads()
             log('Escha Beads HUD shown on this client.')
         elseif a=='refresh' or a=='' then
-            next_beads_request=now()+BEADS.request_interval
             request_beads()
             say_beads()
             update_bead_hud(true)
@@ -812,4 +832,4 @@ end)
 load_routes()
 new_bead_hud()
 update_bead_hud(true)
-log('Loaded. Inactive until //df start. Bead HUD enabled; see README.')
+log('Loaded. Inactive until //df start. Beads refresh once after each completed Domain Invasion.')
